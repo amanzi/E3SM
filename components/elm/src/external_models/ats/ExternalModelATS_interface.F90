@@ -8,11 +8,15 @@ module ExternalModelATS_interface
 
   interface
     ! allocate, call constructor, and cast ptr to opaque ELM_ATSDriver_ptr
-    function ats_create(f_comm, input_filename, logfile_filename) bind(C, name="ats_create")
+    function ats_create(f_comm, input_filename, logfile_filename, verbosity, &
+         n_debug_columns, debug_columns) bind(C, name="ats_create")
       import :: c_ptr, c_char, c_int
       integer(c_int) :: f_comm         ! MPI_Fint is equivalent to int in C
       character(kind=c_char), intent(in) :: input_filename(*)  ! null-terminated string
       character(kind=c_char), intent(in) :: logfile_filename(*)  ! null-terminated string
+      integer(c_int), value, intent(in) :: verbosity  ! ats_verbosity, sets ATS's global verbosity
+      integer(c_int), value, intent(in) :: n_debug_columns
+      integer(c_int), intent(in) :: debug_columns(*)  ! ATS surface cell GIDs (0-based)
       type(c_ptr) :: ats_create
     end function ats_create
 
@@ -58,18 +62,27 @@ module ExternalModelATS_interface
       type(c_ptr), value :: ats
     end subroutine ats_initialize
 
-    subroutine ats_advance(ats, dt, checkpoint, visualize) bind(C, name="ats_advance")
-      import :: c_ptr, c_double, c_bool
+    subroutine ats_advance(ats, dt) bind(C, name="ats_advance")
+      import :: c_ptr, c_double
       type(c_ptr), value :: ats
       real(c_double), value :: dt
-      logical(c_bool), value :: checkpoint
-      logical(c_bool), value :: visualize
     end subroutine ats_advance
 
     subroutine ats_advance_test(ats) bind(C, name="ats_advance_test")
       import :: c_ptr
       type(c_ptr), value :: ats
     end subroutine ats_advance_test
+
+    ! write visualization or checkpoint output for the current state
+    subroutine ats_visualize(ats) bind(C, name="ats_visualize")
+      import :: c_ptr
+      type(c_ptr), value :: ats
+    end subroutine ats_visualize
+
+    subroutine ats_checkpoint(ats) bind(C, name="ats_checkpoint")
+      import :: c_ptr
+      type(c_ptr), value :: ats
+    end subroutine ats_checkpoint
 
     ! -------------------------------------------------------------------------
     ! Memory movement / data passing

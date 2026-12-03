@@ -172,6 +172,9 @@ module elm_varctl
   ! values of 'prognostic','diagnostic','constant'
   character(len=16), public :: co2_type = 'constant'
 
+  ! values of 'cosby_1984','from_file'
+  character(len=16), public :: watsat_type = 'cosby_1984'
+
   ! State of the model for the accelerated decomposition (AD) spinup.
   ! 0 (default) = normal model; 1 = AD SPINUP
   integer, public  :: spinup_state            = 0
@@ -433,12 +436,24 @@ module elm_varctl
   !----------------------------------------------------------
   ! ATS external model
   !----------------------------------------------------------
-  ! ATS explicit mesh hydrology
+  ! ATS mesh and decomposition are loaded
   logical, public :: use_ats        = .false.
   ! ATS for initial water condition only
   logical, public :: use_ats_ic     = .false.
-  ! ATS debug verbosity (0 = silent, 1 = summary diagnostics, 2 = per-field get/set traces)
+  ! ELM-ATS coupling verbosity (ELM output to lnd.log, and ATS verbosity)
+  !   0: ELM: warnings only                                      ATS: low
+  !   1: ELM: + water balance summary of each warning column     ATS: medium
+  !   2: ELM: + water balance summary of each debug column       ATS: high
+  !   3: ELM: + all ELM-ATS exchanged fields of debug columns    ATS: high
+  !   4: ELM: + all per-cell ELM-ATS quantities of debug columns ATS: high
   integer, public :: ats_verbosity  = 0
+  ! debug columns as 1-based global gridcell indices (ATS surface GID + 1)
+  integer, parameter, public :: max_ats_debug_columns = 100
+  integer, public :: ats_debug_columns(max_ats_debug_columns) = -1
+  ! ATS provides the subsurface and surface hydrology
+  logical, public :: use_ats_hydro  = .false.
+  ! ATS is initialized and run (use_ats_ic .or. use_ats_hydro)
+  logical, public :: use_ats_any    = .false.
 
   !----------------------------------------------------------
   ! Stub EM switches
@@ -534,6 +549,9 @@ module elm_varctl
    character(len=fname_len), public :: co2_file       = ' '    ! co2 file for CPL_BYPASS mode
    character(len=fname_len), public :: aero_file      = ' '    ! aerosol deposition file for CPL_BYPASS mode
    integer,                  public :: metdata_read_buffer_ntimes = -1  ! rolling buffer depth; -1 = read entire record at once
+   ! CPL_BYPASS FSDS time interpolation: 'zenith' (cosine zenith angle
+   ! reshaping) or 'linear'
+   character(len=fname_len), public :: metdata_fsds_interpolant = 'zenith'
 
   !$acc declare create(use_fates)
 
