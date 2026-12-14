@@ -1509,7 +1509,7 @@ contains
 
 #ifdef USE_ATS_LIB
           ! ATS checkpoints are written with ELM's restarts
-          if (use_ats_any) call em_ats%Checkpoint()
+          if (use_ats_any) call em_ats%Checkpoint(get_nstep())
 #endif
 
           call t_stopf('elm_drv_io_wrest')

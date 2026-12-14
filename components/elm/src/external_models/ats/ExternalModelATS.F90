@@ -56,6 +56,7 @@ module ExternalModelATS
      procedure, public :: Advance                       => EM_ATS_Advance
      procedure, public :: Visualize                      => EM_ATS_Visualize
      procedure, public :: Checkpoint                     => EM_ATS_Checkpoint
+     procedure, public :: SetRestart                     => EM_ATS_SetRestart
      procedure, public :: Finalize                       => EM_ATS_Finalize
 
   end type em_ats_type
@@ -390,13 +391,27 @@ contains
 
 
   !------------------------------------------------------------------------
-  ! Write an ATS checkpoint file for the current state.
-  subroutine EM_ATS_Checkpoint(this)
+  ! Write an ATS checkpoint file for the current state, numbered by ELM's
+  ! nstep.
+  subroutine EM_ATS_Checkpoint(this, nstep)
     implicit none
     class(em_ats_type) :: this
+    integer, intent(in) :: nstep
 
-    call ats_checkpoint(this%ats)
+    call ats_checkpoint(this%ats, int(nstep, c_int))
   end subroutine EM_ATS_Checkpoint
+
+  !------------------------------------------------------------------------
+  ! Restart ATS from the checkpoint in dir written at ELM step nstep.  Must
+  ! be called before Init.
+  subroutine EM_ATS_SetRestart(this, dir, nstep)
+    implicit none
+    class(em_ats_type) :: this
+    character(len=*), intent(in) :: dir
+    integer, intent(in) :: nstep
+
+    call ats_set_restart(this%ats, trim(dir)//C_NULL_CHAR, int(nstep, c_int))
+  end subroutine EM_ATS_SetRestart
 
 
   !------------------------------------------------------------------------

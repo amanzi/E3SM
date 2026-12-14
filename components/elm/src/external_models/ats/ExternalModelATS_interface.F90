@@ -79,10 +79,21 @@ module ExternalModelATS_interface
       type(c_ptr), value :: ats
     end subroutine ats_visualize
 
-    subroutine ats_checkpoint(ats) bind(C, name="ats_checkpoint")
-      import :: c_ptr
+    ! checkpoints are numbered by ELM's nstep
+    subroutine ats_checkpoint(ats, elm_nstep) bind(C, name="ats_checkpoint")
+      import :: c_ptr, c_int
       type(c_ptr), value :: ats
+      integer(c_int), value :: elm_nstep
     end subroutine ats_checkpoint
+
+    ! restart from the checkpoint in dir written at ELM step elm_nstep; call
+    ! before ats_initialize
+    subroutine ats_set_restart(ats, dir, elm_nstep) bind(C, name="ats_set_restart")
+      import :: c_ptr, c_char, c_int
+      type(c_ptr), value :: ats
+      character(kind=c_char), dimension(*), intent(in) :: dir
+      integer(c_int), value :: elm_nstep
+    end subroutine ats_set_restart
 
     ! -------------------------------------------------------------------------
     ! Memory movement / data passing
@@ -91,7 +102,7 @@ module ExternalModelATS_interface
       import :: c_ptr, c_int, c_double
       type(c_ptr), value :: ats
       integer(c_int), value :: var_id
-      real(c_double), intent(in) :: in
+      real(c_double), value :: in
     end subroutine ats_set_scalar
 
     subroutine ats_get_field(ats, var_id, out) bind(C, name="ats_get_field")

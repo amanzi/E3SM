@@ -1133,6 +1133,8 @@ contains
     use elm_varpar               , only : nlevgrnd
     use elm_varctl               , only : use_ats, use_ats_ic, use_ats_hydro
     use filterMod                , only : filter
+    use elm_time_manager         , only : get_step_size, get_nstep
+    use restFileMod              , only : restFile_getfile
 
 #ifdef USE_ATS_LIB
     use ExternalModelATS        , only : EM_ATS_Create, em_ats
@@ -1142,6 +1144,7 @@ contains
     implicit none
 
     type(bounds_type) :: bounds_proc
+    character(len=256) :: fnamer, pnamer  ! restart file name and path
 
     call t_startf('elm_init3')
 
@@ -1161,7 +1164,21 @@ contains
        call EM_ATS_CheckMesh(em_ats, grc_pp, col_pp)
     endif
     if (use_ats_ic .or. use_ats_hydro) then
-       call em_ats%Init(0.0_r8, filter, get_proc_clumps(), bounds_proc%endc - bounds_proc%begc + 1, nlevgrnd, &
+       if (nsrest == nsrContinue .or. nsrest == nsrBranch) then
+          ! The ATS checkpoint written with ELM's restart sits next to it,
+          ! numbered by its nstep.  timemgr_restart has already advanced the
+          ! clock one step past the restart.
+          call restFile_getfile(file=fnamer, path=pnamer)
+          if (index(fnamer, '/', back=.true.) > 0) then
+             call em_ats%SetRestart(fnamer(1:index(fnamer, '/', back=.true.)-1), get_nstep()-1)
+          else
+             call em_ats%SetRestart('.', get_nstep()-1)
+          end if
+       end if
+
+       ! ELM integrates nstep 0 over [-dtime, 0], so ATS starts at -dtime
+       ! to keep both clocks equal at the end of every step.
+       call em_ats%Init(-real(get_step_size(), r8), filter, get_proc_clumps(), bounds_proc%endc - bounds_proc%begc + 1, nlevgrnd, &
             grc_pp, col_pp, soilstate_vars, soilhydrology_vars, col_ws)
     endif
 #endif
