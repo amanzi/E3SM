@@ -842,14 +842,15 @@ contains
     character(len=gathered_log_line_len) :: line
     !-----------------------------------------------------------------------
 
-    associate(
-      errh2o => col_ws%errh2o,
+    associate( &
+      errh2o => col_ws%errh2o, &
       endwb => col_ws%endwb)
 
     ! find the column with the largest error on this task
     nwarn = 0
     indexc = -1
     max_err = 0._r8
+    totwat = 0._r8
     do c = bounds%begc, bounds%endc
        if (abs(errh2o(c)) > 1.e-7_r8) then
           nwarn = nwarn + 1
@@ -860,7 +861,7 @@ contains
           end if
        end if
     end do
-    abort_local = nwarn > 0 .and. max_err > 1.e-4_r8 .and. nstep > 2 .and. max_err/totwat > 1.e-6_r8
+    abort_local = nwarn > 0 .and. max_err > 1.e-4_r8 .and. nstep > 2 .and. max_err > 1.e-6_r8 * totwat
 
     if (nwarn > 0) then
        write(line,*) 'WARNING:  water balance error  nstep= ', nstep, &
