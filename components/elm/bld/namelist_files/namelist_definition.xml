@@ -82,6 +82,13 @@ Type of CO2 feedback.
     diagnostic = use the diagnostic value sent from the atmosphere
 </entry>
 
+<entry id="watsat_type" type="char*16" category="elm_physics"
+       group="elm_inparm" valid_values="cosby_1984,from_file" >
+Method used to set soil porosity (volumetric water content at saturation, watsat).
+    cosby_1984 = compute watsat via Cosby et al. (1984) pedotransfer function from PCT_SAND/PCT_CLAY
+    from_file  = read watsat directly from the WATSAT variable on the surface dataset (fsurdat)
+</entry>
+
 
 <entry id="suplnitro" type="char*15" category="elm_physics"
        group="elm_inparm" valid_values="NONE,ALL" >
@@ -736,6 +743,21 @@ Per tape series history write frequency.
        group="elm_inparm" valid_values="">
 Rolling buffer depth for CPL_BYPASS met forcing. -1 (default) reads the entire record at once.
 <default>Default: -1</default>
+</entry>
+
+<entry id="metdata_fsds_interpolant" type="char*400" category="datasets"
+       group="elm_inparm" valid_values="zenith,linear">
+How CPL_BYPASS temporally disaggregates FSDS from the forcing record's
+cadence down to the model timestep. 'zenith' (default, for backward
+compatibility) reshapes each forcing period using a ratio of
+instantaneous to period-mean cosine solar zenith angle, which
+reconstructs a physically-shaped diurnal cycle well when the forcing
+already varies with the sun, but produces large non-physical spikes and
+measurable energy non-conservation when fed forcing with little/no
+diurnal contrast (e.g. flat idealized FSDS). 'linear' does plain linear
+interpolation between bracketing forcing records instead -- no diurnal
+reshaping, safe for flat/idealized forcing.
+<default>Default: zenith</default>
 </entry>
 
 <entry id="nsegspc" type="integer" category="elm_performance"
@@ -2097,19 +2119,36 @@ topounit level. Based on the IM2 implementation from NGEE Arctic project.
     Runtime flag to turn on/off EMI-em/ats interface.
 </entry>
 <entry id="use_ats_ic" type="logical" category="default_settings"
-    group="elm_inparm" 
+    group="elm_inparm"
     valid_values=".true.,.false."
     value=".false.">
     Runtime flag to turn on/off EMI-em/ats interface only for the water initial condition.
 </entry>
+<entry id="use_ats_hydro" type="logical" category="default_settings"
+    group="elm_inparm"
+    valid_values=".true.,.false."
+    value=".false.">
+    Runtime flag to turn on/off EMI-em/ats interface for per-timestep subsurface/surface hydrology coupling.
+</entry>
 
 <entry id="ats_verbosity" type="integer" category="default_settings"
     group="elm_inparm"
-    valid_values="0,1,2"
+    valid_values="0,1,2,3,4"
     value="0">
-    Verbosity level for ELM-ATS coupling debug output (0=silent/default, 1=per-timestep
-    water balance summary, 2=per-field get/set diagnostics). Only has effect when
-    use_ats or use_ats_ic is true.
+    Verbosity level for ELM-ATS coupling. ELM output is written by the master task
+    to lnd.log; water balance warnings print at every level.
+    0: ELM warnings only, ATS verbosity low.
+    1: adds the water balance summary of each column with a warning; ATS medium.
+    2: adds the water balance summary of each column in ats_debug_columns; ATS high,
+    with ats_debug_columns added to ATS's surface flow debug cells.
+    3: adds all fields exchanged between ELM and ATS for ats_debug_columns; ATS high.
+    4: adds all per-cell ELM-ATS quantities for ats_debug_columns; ATS high.
+    Only has effect when use_ats or use_ats_ic is true.
+</entry>
+<entry id="ats_debug_columns" type="integer(100)" category="default_settings"
+    group="elm_inparm">
+    Columns to debug when ats_verbosity >= 2, as 1-based global ELM gridcell
+    indices (ATS surface cell GIDs + 1).
 </entry>
 
 <entry id="ats_inputdir" type="char*256" category="elm_ats"

@@ -58,6 +58,7 @@ module controlMod
                         flndtopo, paramfile, fsnowoptics, fsnowaging, &
                         fsoilordercon, hist_wrtch4diag, spinup_state, &
                         override_bgc_restart_mismatch_dump, co2_type, &
+                        watsat_type, &
                         nyears_ad_carbon_only, spinup_mortality_factor, &
                         glc_smb, glc_do_dynglacier, glc_grid, fglcmask, &
                         glcmec_downscale_rain_snow_convert, &
@@ -68,6 +69,7 @@ module controlMod
                         use_c13, use_c14, fates_paramfile, use_fates, &
                         use_lai_streams, metdata_type, metdata_bypass, &
                         metdata_biases, co2_file, aero_file, metdata_read_buffer_ntimes, &
+                        metdata_fsds_interpolant, &
                         use_elm_interface, use_elm_bgc, use_pflotran, &
                         use_hydrstress, domain_decomp_type, &
                         use_IM2_hillslope_hydrology, &
@@ -101,7 +103,7 @@ module controlMod
                         use_snicar_frc, use_snicar_ad, use_firn_percolation_and_compaction, &
                         use_extrasnowlayers, use_T_rho_dependent_snowthk, &
                         use_vancouver, use_mexicocity, use_noio, use_finetop_rad, &
-                        use_ats, use_ats_ic, ats_verbosity, pf_hmode
+                        use_ats, use_ats_ic, use_ats_hydro, use_ats_any, ats_verbosity, ats_debug_columns, pf_hmode
   !
   ! !PUBLIC TYPES:
   implicit none
@@ -261,6 +263,9 @@ contains
          co2_type
 
     namelist /elm_inparm / &
+         watsat_type
+
+    namelist /elm_inparm / &
          perchroot, perchroot_alt
 
     namelist /elm_inparm / &
@@ -358,14 +363,14 @@ contains
 
     ! cpl_bypass variables
     namelist /elm_inparm/ metdata_type, metdata_bypass, metdata_biases, &
-         co2_file, aero_file, const_climate_hist, metdata_read_buffer_ntimes
+         co2_file, aero_file, const_climate_hist, metdata_read_buffer_ntimes, &
+         metdata_fsds_interpolant
 
     ! bgc & pflotran interface
     namelist /elm_inparm/ use_elm_interface, use_elm_bgc, use_pflotran
 
     ! ats
-    namelist /elm_inparm/ use_ats, use_ats_ic, ats_verbosity
-    
+    namelist /elm_inparm/ use_ats, use_ats_ic, use_ats_hydro, ats_verbosity, ats_debug_columns
     namelist /elm_inparm/ use_dynroot
 
     namelist /elm_inparm/ use_var_soil_thick, use_lake_wat_storage
@@ -640,18 +645,22 @@ contains
           end if
        end if
 
+       ! use_ats_ic, use_ats_hydro, and domain_decomp_type='ats' imply use_ats
+       if (use_ats_ic .or. use_ats_hydro .or. trim(domain_decomp_type) == 'ats') then
+          use_ats = .true.
+       end if
+
+       if (use_ats_ic .or. use_ats_hydro) then
+          use_ats_any = .true.
+       end if
+
        ! checking if conflict when using ATS external model
-       if (use_ats .or. use_ats_ic) then
+       if (use_ats_hydro) then
 
           if (use_pflotran) then
-             call endrun(msg=' ERROR: use_pflotran and use_ats cannot both be set to true.'//&
+             call endrun(msg=' ERROR: use_pflotran and use_ats_hydro cannot both be set to true.'//&
                    errMsg(__FILE__, __LINE__))
           end if
-
-          ! ! force the use of ATS partitioning
-          ! if (use_ats .or. use_ats_ic) then
-          !    domain_decomp_type = 'ats'
-          ! endif
        end if
 
        if (use_lnd_rof_two_way) then
@@ -737,6 +746,12 @@ contains
        write(iulog,*)'co2_type = ',co2_type,' is not supported'
        call endrun(msg=' ERROR:: choices are constant, prognostic or diagnostic'//&
             errMsg(__FILE__, __LINE__))
+    end if
+
+    ! Consistency settings for watsat type
+    if (watsat_type /= 'cosby_1984' .and. watsat_type /= 'from_file') then
+       write(iulog,*)'watsat_type = ',watsat_type,' is not supported'
+       call endrun(msg=' ERROR: watsat_type must be cosby_1984 or from_file'//errMsg(__FILE__, __LINE__))
     end if
 
     ! Check on run type
@@ -876,6 +891,8 @@ contains
 
     ! BGC
     call mpi_bcast (co2_type, len(co2_type), MPI_CHARACTER, 0, mpicom, ier)
+
+    call mpi_bcast (watsat_type, len(watsat_type), MPI_CHARACTER, 0, mpicom, ier)
 
     if (use_cn .or. use_fates) then
        call mpi_bcast (suplnitro, len(suplnitro), MPI_CHARACTER, 0, mpicom, ier)
@@ -1064,7 +1081,10 @@ contains
     ! ats
     call mpi_bcast (use_ats, 1, MPI_LOGICAL, 0, mpicom, ier)
     call mpi_bcast (use_ats_ic, 1, MPI_LOGICAL, 0, mpicom, ier)
+    call mpi_bcast (use_ats_hydro, 1, MPI_LOGICAL, 0, mpicom, ier)
+    call mpi_bcast (use_ats_any, 1, MPI_LOGICAL, 0, mpicom, ier)
     call mpi_bcast (ats_verbosity, 1, MPI_INTEGER, 0, mpicom, ier)
+    call mpi_bcast (ats_debug_columns, size(ats_debug_columns), MPI_INTEGER, 0, mpicom, ier)
 
     !cpl_bypass
      call mpi_bcast (metdata_type,   len(metdata_type),   MPI_CHARACTER, 0, mpicom, ier)
@@ -1073,6 +1093,7 @@ contains
      call mpi_bcast (co2_file,       len(co2_file),       MPI_CHARACTER, 0, mpicom, ier)
      call mpi_bcast (aero_file,      len(aero_file),      MPI_CHARACTER, 0, mpicom, ier)
      call mpi_bcast (metdata_read_buffer_ntimes, 1,      MPI_INTEGER,   0, mpicom, ier)
+     call mpi_bcast (metdata_fsds_interpolant, len(metdata_fsds_interpolant), MPI_CHARACTER, 0, mpicom, ier)
 
     ! plant hydraulics
     call mpi_bcast (use_hydrstress, 1, MPI_LOGICAL, 0, mpicom, ier)
@@ -1315,6 +1336,8 @@ contains
     else
        write(iulog,*) '   CO2 volume mixing ratio                = ', co2_type
     end if
+
+    write(iulog,*) '    watsat_type = ', watsat_type
 
     write(iulog,*) '   constant historical climate during transient simulation = ', const_climate_hist
 
