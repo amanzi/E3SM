@@ -756,7 +756,12 @@ already varies with the sun, but produces large non-physical spikes and
 measurable energy non-conservation when fed forcing with little/no
 diurnal contrast (e.g. flat idealized FSDS). 'linear' does plain linear
 interpolation between bracketing forcing records instead -- no diurnal
-reshaping, safe for flat/idealized forcing.
+reshaping, safe for flat/idealized forcing. It treats each record as an
+instantaneous value at its time stamp, and the mean over a whole number of
+record intervals reproduces the mean of the records (exactly, for periodic
+forcing). If the records are instead interval means, the interpolated
+curve is smoother than the data and lags it by half a record interval.
+The model timestep must divide the forcing record interval.
 <default>Default: zenith</default>
 </entry>
 

@@ -126,7 +126,7 @@ contains
     integer, allocatable :: lnfmind_x_local(:), lnfmind_y_local(:)
     real(r8), allocatable :: lnfm_sendbuf(:,:), lnfm_recvbuf(:,:)
     integer, allocatable :: recvcounts(:), displs(:)
-    real(r8) :: swndf, swndr, swvdf, swvdr, ratio_rvrf, frac
+    real(r8) :: swndf, swndr, swvdf, swvdr, ratio_rvrf, frac, fsds_in
     real(r8) :: swndr2, swndr3, swvdr2, swvdr3
     real(r8) :: thiscosz, avgcosz, szenith
     integer  :: swrad_period_len, swrad_period_start, thishr, thismin
@@ -492,8 +492,15 @@ contains
         end if
 
         ! Shortwave radiation (see metdata_fsds_interpolant)
+        ! 'linear': time-linear interpolation of the records on either side of the step midpoint,
+        !   with the same weights wt1/wt2 as the other variables. This treats records as
+        !   instantaneous values at their time stamps. Over a whole number of record intervals
+        !   it reproduces the mean of the records (exactly, for periodic forcing), and it
+        !   cannot go negative if the records are not.
+        ! 'zenith': the record at tindex(2) scaled by cosz/<cosz>; wt2(4) is set below.
         if (trim(metdata_fsds_interpolant) == 'linear') then
-          wt2(4) = 1.0_r8
+          ! wt1(4), wt2(4) keep the shared interpolation weights
+          continue
         else
           thishr = (tod-get_step_size()/2)/3600
           if (thishr < 0) thishr=thishr+24
@@ -542,8 +549,16 @@ contains
             atm2lnd_vars%forc_solai_grc(g,1) = swvdf
         else
             ! compute shared SW input once to prevent compiler FP optimization producing NaN/Inf
-            frac = max((atm2lnd_vars%atm_input(4,col,t2)*atm2lnd_vars%scale_factors(4) &
-                 + atm2lnd_vars%add_offsets(4)) * wt2(4) * 0.50_R8, 0.0_r8)
+            if (trim(metdata_fsds_interpolant) == 'linear') then
+              fsds_in = (atm2lnd_vars%atm_input(4,col,t1)*atm2lnd_vars%scale_factors(4) &
+                   + atm2lnd_vars%add_offsets(4)) * wt1(4) &
+                   + (atm2lnd_vars%atm_input(4,col,t2)*atm2lnd_vars%scale_factors(4) &
+                   + atm2lnd_vars%add_offsets(4)) * wt2(4)
+            else
+              fsds_in = (atm2lnd_vars%atm_input(4,col,t2)*atm2lnd_vars%scale_factors(4) &
+                   + atm2lnd_vars%add_offsets(4)) * wt2(4)
+            end if
+            frac = max(fsds_in * 0.50_R8, 0.0_r8)
 
             swndr = frac
             swndf = frac
@@ -1420,7 +1435,17 @@ contains
     character(len=*), parameter :: sub = 'cpl_bypass_update_tindex'
     integer, parameter :: caldaym(13) = &
          (/ 1, 32, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335, 366 /)
-    real(r8) :: query_hr, eval_hr, mystart, record_hr
+    real(r8) :: query_hr, eval_hr, mystart, record_hr, steps_per_record
+
+    ! Each record must span a whole number of model steps, or records are visited
+    ! unevenly and the time mean of the forcing is not that of the file.
+    steps_per_record = atm2lnd_vars%timeres * 3600._r8 / real(dtime, r8)
+    if (nint(steps_per_record) .lt. 1 .or. &
+        abs(steps_per_record - real(nint(steps_per_record), r8)) .gt. 1.e-6_r8) then
+      write(iulog,*) sub, ': met forcing record interval (hours) =', atm2lnd_vars%timeres, &
+           ' model timestep (s) =', dtime
+      call endrun(msg=' ERROR: '//sub//': the model timestep must divide the met forcing record interval.')
+    end if
 
     mystart = real(atm2lnd_vars%startyear_met, r8)
     query_hr = (real(yr,r8) - mystart) * 8760._r8 &
