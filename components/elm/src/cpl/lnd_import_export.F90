@@ -1628,108 +1628,6 @@ contains
 
   end subroutine cpl_bypass_read_range
 
-  !===============================================================================
-  ! finalize_forcing_common: derived forcing for gridcell g, shared by
-  ! lnd_import_cpl_bypass and lnd_import_coupler.
-  !===============================================================================
-  subroutine finalize_forcing_common(bounds, g, i, x2l, atm2lnd_vars, glc2lnd_vars, iac2lnd_vars, co2_ppmv_val, &
-                                    co2_ppmv_prog, co2_ppmv_diag, co2_type_idx, use_c13, forc_rainc, forc_rainl, &
-                                    forc_snowc, forc_snowl)
-    use elm_varctl, only: create_glacier_mec_landunit
-    use elm_varcon, only: rair, o2_molar_const, c13ratio
-    use shr_const_mod, only: SHR_CONST_TKFRZ
-    type(bounds_type),  intent(in)    :: bounds
-    integer,             intent(in)   :: g, i
-    real(r8),            intent(in)   :: x2l(:,:)
-    type(atm2lnd_type), intent(inout) :: atm2lnd_vars
-    type(glc2lnd_type), intent(inout) :: glc2lnd_vars
-    type(iac2lnd_type), intent(inout) :: iac2lnd_vars
-    real(r8),            intent(inout):: co2_ppmv_val
-    real(r8),            intent(in)   :: co2_ppmv_prog, co2_ppmv_diag
-    integer,             intent(in)   :: co2_type_idx
-    logical,             intent(in)   :: use_c13
-    real(r8),            intent(in)   :: forc_rainc, forc_rainl, forc_snowc, forc_snowl
-
-    integer :: topo, num
-    real(r8) :: forc_t, forc_q, forc_pbot, e, qsat
-
-    do topo = grc_pp%topi(g), grc_pp%topf(g)
-      top_as%pco2bot(topo) = co2_ppmv_val * 1.e-6_r8 * top_as%pbot(topo)
-      if (use_c13) then
-        top_as%pc13o2bot(topo) = top_as%pco2bot(topo) * c13ratio
-      end if
-    end do
-    atm2lnd_vars%forc_pco2_grc(g) = co2_ppmv_val * 1.e-6_r8 * atm2lnd_vars%forc_pbot_not_downscaled_grc(g)
-
-    if (index_x2l_Sa_methane /= 0) then
-      do topo = grc_pp%topi(g), grc_pp%topf(g)
-        top_as%pch4bot(topo) = x2l(index_x2l_Sa_methane,i)
-      end do
-      atm2lnd_vars%forc_pch4_grc(g) = x2l(index_x2l_Sa_methane,i)
-    endif
-
-    forc_t    = atm2lnd_vars%forc_t_not_downscaled_grc(g)
-    forc_q    = atm2lnd_vars%forc_q_not_downscaled_grc(g)
-    forc_pbot = atm2lnd_vars%forc_pbot_not_downscaled_grc(g)
-
-    atm2lnd_vars%forc_hgt_u_grc(g) = atm2lnd_vars%forc_hgt_grc(g)
-    atm2lnd_vars%forc_hgt_t_grc(g) = atm2lnd_vars%forc_hgt_grc(g)
-    atm2lnd_vars%forc_hgt_q_grc(g) = atm2lnd_vars%forc_hgt_grc(g)
-    atm2lnd_vars%forc_vp_grc(g)    = forc_q * forc_pbot / (0.622_r8 + 0.378_r8 * forc_q)
-    atm2lnd_vars%forc_rho_not_downscaled_grc(g) = &
-         (forc_pbot - 0.378_r8 * atm2lnd_vars%forc_vp_grc(g)) / (rair * forc_t)
-    atm2lnd_vars%forc_po2_grc(g)   = o2_molar_const * forc_pbot
-    atm2lnd_vars%forc_wind_grc(g)  = sqrt(atm2lnd_vars%forc_u_grc(g)**2 + atm2lnd_vars%forc_v_grc(g)**2)
-    atm2lnd_vars%forc_solar_grc(g) = atm2lnd_vars%forc_solad_grc(g,1) + atm2lnd_vars%forc_solai_grc(g,1) + &
-                                     atm2lnd_vars%forc_solad_grc(g,2) + atm2lnd_vars%forc_solai_grc(g,2)
-
-    atm2lnd_vars%forc_rain_not_downscaled_grc(g) = forc_rainc + forc_rainl
-    atm2lnd_vars%forc_snow_not_downscaled_grc(g) = forc_snowc + forc_snowl
-
-    if (forc_t > SHR_CONST_TKFRZ) then
-      e = esatw(tdc(forc_t))
-    else
-      e = esati(tdc(forc_t))
-    end if
-    qsat = 0.622_r8*e / (forc_pbot - 0.378_r8*e)
-    atm2lnd_vars%forc_rh_grc(g) = 100.0_r8*(forc_q / qsat)
-
-    if (co2_type_idx == 1) then
-      co2_ppmv_val = co2_ppmv_prog
-    else if (co2_type_idx == 2) then
-      co2_ppmv_val = co2_ppmv_diag
-      if (use_c13) then
-        atm2lnd_vars%forc_pc13o2_grc(g) = co2_ppmv_val * c13ratio * 1.e-6_r8 * forc_pbot
-      end if
-    else
-      if (use_c13) then
-        atm2lnd_vars%forc_pc13o2_grc(g) = co2_ppmv_val * c13ratio * 1.e-6_r8 * forc_pbot
-      end if
-    end if
-    atm2lnd_vars%forc_pco2_grc(g) = co2_ppmv_val * 1.e-6_r8 * forc_pbot
-
-    if (create_glacier_mec_landunit) then
-      do num = 0,glc_nec
-        glc2lnd_vars%frac_grc(g,num)  = x2l(index_x2l_Sg_frac(num),i)
-        glc2lnd_vars%topo_grc(g,num)  = x2l(index_x2l_Sg_topo(num),i)
-        glc2lnd_vars%hflx_grc(g,num)  = x2l(index_x2l_Flgg_hflx(num),i)
-      end do
-      glc2lnd_vars%icemask_grc(g)  = x2l(index_x2l_Sg_icemask,i)
-      glc2lnd_vars%icemask_coupled_fluxes_grc(g)  = x2l(index_x2l_Sg_icemask_coupled_fluxes,i)
-    end if
-
-    if (iac_present) then
-      do num = 0,numpft
-        iac2lnd_vars%frac_pft(g,num) = x2l(index_x2l_Sz_pct_pft(num),i)
-        iac2lnd_vars%frac_pft_prev(g,num) = x2l(index_x2l_Sz_pct_pft_prev(num),i)
-        if (num < numharvest) then
-          iac2lnd_vars%harvest_frac(g,num) = x2l(index_x2l_Sz_harvest_frac(num),i)
-        end if
-      end do
-    endif
-
-  end subroutine finalize_forcing_common
-
 #else
   !===============================================================================
   ! lnd_import_coupler: forcing from the coupler's x2l.
@@ -1912,13 +1810,11 @@ contains
                                   co2_ppmv_prog, co2_ppmv_diag, co2_type_idx, use_c13, forc_rainc, forc_rainl, &
                                   forc_snowc, forc_snowl)
 
-       if (index_x2l_Sa_methane /= 0) then
-          atm2lnd_vars%forc_pch4_grc(g) = x2l(index_x2l_Sa_methane,i)
-       endif
-
     end do
 
   end subroutine lnd_import_coupler
+
+#endif
 
   !===============================================================================
   ! finalize_forcing_common: derived forcing for gridcell g, shared by
@@ -1952,6 +1848,13 @@ contains
       end if
     end do
     atm2lnd_vars%forc_pco2_grc(g) = co2_ppmv_val * 1.e-6_r8 * atm2lnd_vars%forc_pbot_not_downscaled_grc(g)
+
+    if (index_x2l_Sa_methane /= 0) then
+      do topo = grc_pp%topi(g), grc_pp%topf(g)
+        top_as%pch4bot(topo) = x2l(index_x2l_Sa_methane,i)
+      end do
+      atm2lnd_vars%forc_pch4_grc(g) = x2l(index_x2l_Sa_methane,i)
+    endif
 
     forc_t    = atm2lnd_vars%forc_t_not_downscaled_grc(g)
     forc_q    = atm2lnd_vars%forc_q_not_downscaled_grc(g)
@@ -2014,8 +1917,6 @@ contains
     endif
 
   end subroutine finalize_forcing_common
-
-#endif
 
   !===============================================================================
 
