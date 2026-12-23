@@ -14,7 +14,7 @@ module ExternalModelATS
   use shr_sys_mod                  , only : shr_sys_flush
   use elm_varpar                   , only : nlevgrnd
   use elm_varctl                   , only : iulog
-  use elm_varctl                   , only : use_ats, use_ats_ic, ats_verbosity, ats_debug_columns
+  use elm_varctl                   , only : ats_verbosity, ats_debug_columns
   use GatheredLogMod               , only : GatheredLogWrite, GatheredLogFlush, gathered_log_line_len
 
   use ColumnType                 , only : column_physical_properties
