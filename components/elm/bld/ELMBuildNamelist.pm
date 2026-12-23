@@ -2530,7 +2530,7 @@ sub setup_logic_demand {
   $settings{'use_century_decomp'}  = $nl_flags->{'use_century_decomp'};
   $settings{'use_crop'}            = $nl_flags->{'use_crop'};
   $settings{'use_modified_infil'}  = $nl_flags->{'use_modified_infil'};
-  $settings{'use_ats'}             = $nl_flags->{'use_ats'};
+  $settings{'use_ats_decomp'}      = $nl_flags->{'use_ats_decomp'};
   $settings{'use_ats_ic'}          = $nl_flags->{'use_ats_ic'};
   
   my $demand = $nl->get_value('clm_demand');
@@ -3412,7 +3412,7 @@ sub setup_logic_ats {
     #
     my ($test_files, $nl_flags, $definition, $defaults, $nl) = @_;
 
-    if ( $nl_flags->{'use_ats'}  eq '.true.' || $nl_flags->{'use_ats_ic'}  eq '.true.' ) {
+    if ( $nl_flags->{'use_ats_decomp'}  eq '.true.' || $nl_flags->{'use_ats_ic'}  eq '.true.' ) {
        add_default($test_files, $nl_flags->{'inputdata_rootdir'}, $definition, $defaults, $nl, 'ats_inputdir' );
        add_default($test_files, $nl_flags->{'inputdata_rootdir'}, $definition, $defaults, $nl, 'ats_inputfile' );
        #

@@ -75,7 +75,7 @@ contains
     use landunit_varcon           , only: landunit_varcon_init, max_lunit, istice_mec, max_polygon, max_non_poly_lunit
     use column_varcon             , only: col_itype_to_icemec_class
     use elm_varctl                , only: fsurdat, fatmlndfrc, flndtopo, fglcmask, noland, version
-    use elm_varctl               , only : use_ats, use_ats_ic
+    use elm_varctl               , only : use_ats_decomp, use_ats_ic
     use pftvarcon                 , only: pftconrd
     use soilorder_varcon          , only: soilorder_conrd
     use decompInitMod             , only: decompInit_lnd, decompInit_clumps, decompInit_gtlcp
@@ -185,7 +185,7 @@ contains
     ! Create the ATS instance now so it can read mesh and provide proc info
     ! ------------------------------------------------------------------------
 #ifdef USE_ATS_LIB
-    if (use_ats .or. use_ats_ic) then
+    if (use_ats_decomp .or. use_ats_ic) then
        call EM_ATS_Create(em_ats)
     endif
 #endif
@@ -1131,7 +1131,7 @@ contains
     !
     ! !USES:
     use elm_varpar               , only : nlevgrnd
-    use elm_varctl               , only : use_ats, use_ats_ic, use_ats_hydro
+    use elm_varctl               , only : use_ats_decomp, use_ats_ic, use_ats_hydro
     use filterMod                , only : filter
     use elm_time_manager         , only : get_step_size, get_nstep
     use restFileMod              , only : restFile_getfile
@@ -1151,7 +1151,7 @@ contains
     call get_proc_bounds(bounds_proc)
 
 #ifdef USE_ATS_LIB
-    if (use_ats) then
+    if (use_ats_decomp) then
        ! mesh and decomposition consistency checks
        call EM_ATS_CheckHierarchy(em_ats, filter, get_proc_clumps(), &
             bounds_proc%endc - bounds_proc%begc + 1)

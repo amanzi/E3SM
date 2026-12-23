@@ -149,7 +149,7 @@ contains
     use elm_varcon, only : spval, re
     use domainMod , only : domain_type, domain_init, domain_clean, lon1d, lat1d
     use fileutils , only : getfil
-    use elm_varctl, only : use_pflotran, use_ats
+    use elm_varctl, only : use_pflotran, use_ats_decomp
     !
     ! !ARGUMENTS:
     integer          ,intent(in)    :: begg, endg 
@@ -220,8 +220,8 @@ contains
     ! Read in area, lon, lat
 
     if (istype_domain) then
-       if (use_ats) call check_var(ncid=ncid, varname='area_km2', vardesc=vardesc, readvar=readvar)
-       if (use_ats .and. readvar) then
+       if (use_ats_decomp) call check_var(ncid=ncid, varname='area_km2', vardesc=vardesc, readvar=readvar)
+       if (use_ats_decomp .and. readvar) then
           call ncd_io(ncid=ncid, varname='area_km2', flag='read', data=ldomain%area, &
                dim1name=grlnd, readvar=readvar)
           if (.not. readvar) call endrun( msg=' ERROR: area_km2 NOT on file'//errMsg(__FILE__, __LINE__))

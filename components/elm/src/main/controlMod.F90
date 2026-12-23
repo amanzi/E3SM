@@ -103,7 +103,7 @@ module controlMod
                         use_snicar_frc, use_snicar_ad, use_firn_percolation_and_compaction, &
                         use_extrasnowlayers, use_T_rho_dependent_snowthk, &
                         use_vancouver, use_mexicocity, use_noio, use_finetop_rad, &
-                        use_ats, use_ats_ic, use_ats_hydro, use_ats_any, ats_verbosity, ats_debug_columns, pf_hmode
+                        use_ats_decomp, use_ats_ic, use_ats_hydro, use_ats_any, ats_verbosity, ats_debug_columns, pf_hmode
   !
   ! !PUBLIC TYPES:
   implicit none
@@ -370,7 +370,7 @@ contains
     namelist /elm_inparm/ use_elm_interface, use_elm_bgc, use_pflotran
 
     ! ats
-    namelist /elm_inparm/ use_ats, use_ats_ic, use_ats_hydro, ats_verbosity, ats_debug_columns
+    namelist /elm_inparm/ use_ats_decomp, use_ats_ic, use_ats_hydro, ats_verbosity, ats_debug_columns
     namelist /elm_inparm/ use_dynroot
 
     namelist /elm_inparm/ use_var_soil_thick, use_lake_wat_storage
@@ -645,9 +645,9 @@ contains
           end if
        end if
 
-       ! use_ats_ic, use_ats_hydro, and domain_decomp_type='ats' imply use_ats
+       ! use_ats_ic, use_ats_hydro, and domain_decomp_type='ats' imply use_ats_decomp
        if (use_ats_ic .or. use_ats_hydro .or. trim(domain_decomp_type) == 'ats') then
-          use_ats = .true.
+          use_ats_decomp = .true.
        end if
 
        if (use_ats_ic .or. use_ats_hydro) then
@@ -671,10 +671,10 @@ contains
        endif
 
        ! checking if conflict when using ATS external model
-       if (use_ats .or. use_ats_ic) then
+       if (use_ats_decomp .or. use_ats_ic) then
           ! currently ATS only provides subsurface hydrology
           if (use_pflotran .and. pf_hmode) then
-             call endrun(msg=' ERROR: use_pflotran/pf_hmode and use_ats cannot both be set to true.'//&
+             call endrun(msg=' ERROR: use_pflotran/pf_hmode and use_ats_decomp cannot both be set to true.'//&
                    errMsg(__FILE__, __LINE__))
           end if
        end if
@@ -733,7 +733,7 @@ contains
        call elm_pf_readnl(NLFilename)
     end if
 
-    if (use_ats .or. use_ats_ic) then
+    if (use_ats_decomp .or. use_ats_ic) then
        call elm_ats_readnl(NLFilename)
     end if
 
@@ -1079,7 +1079,7 @@ contains
     call mpi_bcast (use_pflotran, 1, MPI_LOGICAL, 0, mpicom, ier)
 
     ! ats
-    call mpi_bcast (use_ats, 1, MPI_LOGICAL, 0, mpicom, ier)
+    call mpi_bcast (use_ats_decomp, 1, MPI_LOGICAL, 0, mpicom, ier)
     call mpi_bcast (use_ats_ic, 1, MPI_LOGICAL, 0, mpicom, ier)
     call mpi_bcast (use_ats_hydro, 1, MPI_LOGICAL, 0, mpicom, ier)
     call mpi_bcast (use_ats_any, 1, MPI_LOGICAL, 0, mpicom, ier)

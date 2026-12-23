@@ -437,7 +437,7 @@ module elm_varctl
   ! ATS external model
   !----------------------------------------------------------
   ! ATS mesh and decomposition are loaded
-  logical, public :: use_ats        = .false.
+  logical, public :: use_ats_decomp = .false.
   ! ATS for initial water condition only
   logical, public :: use_ats_ic     = .false.
   ! ELM-ATS coupling verbosity (ELM output to lnd.log, and ATS verbosity)
