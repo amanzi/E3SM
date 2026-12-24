@@ -546,6 +546,16 @@ contains
        t = veg_pp%topounit(p)
        topi = grc_pp%topi(g)
        ti = t - topi + 1
+       ! porosity read from the surface file must be physical: 0 < WATSAT < 1 [m3 m-3].
+       ! Points with no soil texture (sand+clay == 0 at the surface) are not soil and are skipped.
+       ! The negated form also catches NaN.
+       if (watsat_type == 'from_file' .and. sand3d(g,ti,1)+clay3d(g,ti,1) /= 0.0_r8) then
+          if ( any( .not. (watsat3d(g,ti,:) > 0.0_r8 .and. watsat3d(g,ti,:) < 1.0_r8) ) ) then
+             write(iulog,*) 'ERROR: WATSAT on surfdata file must be in (0,1) m3 m-3 for gridcell', g, &
+                  ' topounit', ti, ': ', watsat3d(g,ti,:)
+             call endrun(msg=' ERROR: WATSAT outside (0,1) on surfdata file'//errMsg(__FILE__, __LINE__))
+          end if
+       end if
        if ( sand3d(g,ti,1)+clay3d(g,ti,1) == 0.0_r8 )then
           if ( any( sand3d(g,ti,:)+clay3d(g,ti,:) /= 0.0_r8 ) )then
              call endrun(msg='found depth points that do NOT sum to zero when surface does'//&

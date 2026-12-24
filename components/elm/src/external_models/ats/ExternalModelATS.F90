@@ -14,7 +14,7 @@ module ExternalModelATS
   use shr_sys_mod                  , only : shr_sys_flush
   use elm_varpar                   , only : nlevgrnd
   use elm_varctl                   , only : iulog
-  use elm_varctl                   , only : use_ats, use_ats_ic, ats_verbosity, ats_debug_columns
+  use elm_varctl                   , only : ats_verbosity, ats_debug_columns
   use GatheredLogMod               , only : GatheredLogWrite, GatheredLogFlush, gathered_log_line_len
 
   use ColumnType                 , only : column_physical_properties
@@ -208,7 +208,7 @@ contains
     call ats_set_scalar(this%ats, ats_var_id%TIME, time0)
 
     ! zero out things that are currently nan, do not get set (because
-    ! they are set in blocks of code turned off via use_ats), but do
+    ! they are set in blocks of code turned off via use_ats_decomp), but do
     ! get included in various water balance calls.
     ! soilhydrology_vars%wa_col(:) = 0._r8
     

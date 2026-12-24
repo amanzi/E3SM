@@ -756,7 +756,12 @@ already varies with the sun, but produces large non-physical spikes and
 measurable energy non-conservation when fed forcing with little/no
 diurnal contrast (e.g. flat idealized FSDS). 'linear' does plain linear
 interpolation between bracketing forcing records instead -- no diurnal
-reshaping, safe for flat/idealized forcing.
+reshaping, safe for flat/idealized forcing. It treats each record as an
+instantaneous value at its time stamp, and the mean over a whole number of
+record intervals reproduces the mean of the records (exactly, for periodic
+forcing). If the records are instead interval means, the interpolated
+curve is smoother than the data and lags it by half a record interval.
+The model timestep must divide the forcing record interval.
 <default>Default: zenith</default>
 </entry>
 
@@ -2112,11 +2117,13 @@ topounit level. Based on the IM2 implementation from NGEE Arctic project.
 <!-- Namelist options related to ATS Model coupling with ELM                          -->
 <!-- ========================================================================================  -->
 
-<entry id="use_ats" type="logical" category="default_settings"
+<entry id="use_ats_decomp" type="logical" category="default_settings"
     group="elm_inparm" 
     valid_values=".true.,.false."
     value=".false.">
-    Runtime flag to turn on/off EMI-em/ats interface.
+    Runtime flag to load the ATS mesh and domain decomposition. Implied by use_ats_ic,
+    use_ats_hydro, or domain_decomp_type='ats'. On its own it does not run ATS, so ELM's
+    native hydrology is used.
 </entry>
 <entry id="use_ats_ic" type="logical" category="default_settings"
     group="elm_inparm"
@@ -2143,7 +2150,7 @@ topounit level. Based on the IM2 implementation from NGEE Arctic project.
     with ats_debug_columns added to ATS's surface flow debug cells.
     3: adds all fields exchanged between ELM and ATS for ats_debug_columns; ATS high.
     4: adds all per-cell ELM-ATS quantities for ats_debug_columns; ATS high.
-    Only has effect when use_ats or use_ats_ic is true.
+    Only has effect when use_ats_decomp or use_ats_ic is true.
 </entry>
 <entry id="ats_debug_columns" type="integer(100)" category="default_settings"
     group="elm_inparm">
